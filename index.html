@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hide and Seek</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    * {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .maze-cell {
+      transition: all 0.2s ease;
+    }
+    .player-cell {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .character {
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    .arrow-btn {
+      transition: all 0.15s ease;
+    }
+    .arrow-btn:active {
+      transform: scale(0.9);
+    }
+    .correct-flash {
+      animation: correctPulse 0.5s ease;
+    }
+    @keyframes correctPulse {
+      0%, 100% { background-color: inherit; }
+      50% { background-color: #22c55e; }
+    }
+    .wrong-flash {
+      animation: wrongPulse 0.5s ease;
+    }
+    @keyframes wrongPulse {
+      0%, 100% { background-color: inherit; }
+      50% { background-color: #ef4444; }
+    }
+    .fog {
+      background: radial-gradient(circle at center, transparent 30%, rgba(30, 41, 59, 0.95) 70%);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-slate-900 overflow-auto">
+  <div id="app" class="min-h-full w-full flex flex-col items-center justify-center p-4"><!-- Main Menu -->
+   <div id="main-menu" class="text-center max-w-md mx-auto">
+    <div class="mb-8">
+     <div class="text-6xl mb-4">
+      🔍
+     </div>
+     <h1 id="title-display" class="text-4xl md:text-5xl font-bold text-amber-400 mb-4">Kuis Petak Umpet</h1>
+     <p class="text-slate-300 text-base max-w-md mx-auto mb-6">Cari, kejar, dan tangkap orang yang memegang jawaban benar di dalam labirin!</p>
+    </div>
+    <div class="space-y-3"><button onclick="openModePopup()" class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-lg px-8 py-4 rounded-xl shadow-lg transition-all hover:scale-105"> 🎮 Mode Permainan </button> <button onclick="openImportPopup()" class="w-full bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-lg px-8 py-4 rounded-xl shadow-lg transition-all hover:scale-105"> 📥 Impor Soal </button> <button onclick="openHowToPlayPopup()" class="w-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold text-lg px-8 py-4 rounded-xl shadow-lg transition-all hover:scale-105"> 📜 Cara Bermain </button> <button onclick="startGame()" id="start-btn" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-900 font-bold text-xl px-8 py-5 rounded-xl shadow-lg shadow-amber-500/30 transition-all hover:scale-105 mt-6"> 🚀 Mulai </button>
+    </div>
+    <div class="text-slate-500 text-sm mt-8">
+     Dibuat oleh:<br><span class="text-amber-400 font-semibold">Dede Ardi Hikmatulloh, S.Th.I<br></span><span class="text-slate-500 text-sm">© 2025 – Portal PAI Dasar</span>
+    </div>
+   </div><!-- Mode Selection Popup -->
+   <div id="mode-popup" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 max-w-md w-full border border-slate-700 transform scale-95 opacity-0 transition-all duration-300" id="mode-popup-content">
+     <h2 class="text-2xl font-bold text-amber-400 mb-4 text-center">Mode Permainan</h2>
+     <div class="grid grid-cols-2 gap-3 mb-6"><button onclick="selectMode('single')" id="mode-single" class="mode-btn bg-slate-700 hover:bg-slate-600 text-white px-4 py-6 rounded-lg border-2 border-slate-600 transition-all font-medium text-base">
+       <div class="text-3xl mb-2">
+        👤
+       </div> Tunggal </button> <button onclick="selectMode('versus')" id="mode-versus" class="mode-btn bg-slate-700 hover:bg-slate-600 text-white px-4 py-6 rounded-lg border-2 border-slate-600 transition-all font-medium text-base">
+       <div class="text-3xl mb-2">
+        ⚔️
+       </div> Tanding </button>
+     </div>
+     <div class="space-y-3 mb-6">
+      <div><label for="player1-name" class="block text-slate-300 text-sm mb-1.5 text-left">Nama Pemain 1:</label> <input type="text" id="player1-name" placeholder="Masukkan nama di sini..." class="w-full bg-slate-900 text-white px-4 py-2 rounded-lg border border-slate-600 focus:border-amber-500 focus:outline-none">
+      </div>
+      <div id="player2-section" class="hidden"><label for="player2-name" class="block text-slate-300 text-sm mb-1.5 text-left">Nama Pemain 2:</label> <input type="text" id="player2-name" placeholder="Masukkan nama di sini..." class="w-full bg-slate-900 text-white px-4 py-2 rounded-lg border border-slate-600 focus:border-amber-500 focus:outline-none">
+      </div>
+     </div><button onclick="closeModePopup()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-3 rounded-lg transition-colors"> Tutup </button>
+    </div>
+   </div><!-- Import Questions Popup -->
+   <div id="import-popup" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 max-w-lg w-full border border-slate-700 transform scale-95 opacity-0 transition-all duration-300" id="import-popup-content">
+     <h2 class="text-2xl font-bold text-amber-400 mb-4 text-center">Pengaturan Soal</h2>
+     <div class="bg-slate-900/50 rounded-lg p-4 mb-4 border border-slate-700">
+      <p class="text-slate-300 text-sm mb-2">Format:</p>
+      <p class="text-slate-400 text-xs mb-3">- Tuliskan pertanyaan (tanpa nomor) di baris pertama.<br>
+	  - Tuliskan pilihan jawaban (tanpa opsi a, b, c, d) pada baris berikutnya.<br>
+	  - Tandai jawaban yang benar dengan simbol * di awal kalimat.<br>
+	  - Pisahkan soal dengan baris kosong (<i>enter</i>).<br>
+	  </p>
+      <div class="bg-slate-950 rounded p-2 text-xs text-slate-300 font-mono">
+       Contoh:<br>
+	   Apa nama Ibu kota Indonesia?<br>
+       Bandung<br>
+       *Jakarta<br>
+       Surabaya<br>
+       Medan
+      </div>
+     </div>
+	 <textarea id="import-questions" placeholder="Ketik/salin 10 buah soal di sini..." class="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-600 focus:border-amber-500 focus:outline-none text-sm h-32 resize-none mb-2"></textarea>
+	 <p class="text-amber-400 text-xs font-semibold mb-2"><i>Catatan:<br>
+	  Jika tidak ada soal yang diimpor, maka permainan akan menggunakan stok soal yang tersedia.</i>
+	  </p>
+     <div class="flex gap-3"><button onclick="importQuestions()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-lg font-semibold transition-colors">📥 Simpan</button> <button onclick="closeImportPopup()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white px-4 py-3 rounded-lg font-semibold transition-colors"> Batal </button>
+     </div>
+    </div>
+   </div><!-- How To Play Popup -->
+   <div id="howto-popup" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-800 rounded-2xl p-6 max-w-md w-full border border-slate-700 transform scale-95 opacity-0 transition-all duration-300" id="howto-popup-content">
+     <h2 class="text-2xl font-bold text-amber-400 mb-4 text-center">Cara Bermain</h2>
+     <div class="space-y-3 text-slate-300 text-sm mb-6">
+      <div class="flex gap-3 items-start">
+       <div class="text-2xl">
+        🎯
+       </div>
+       <div>
+        <p class="font-semibold text-amber-300">Baca Soal:</p>
+        <p class="text-slate-400 text-xs">Cermati pertanyaan yang muncul di layar.</p>
+       </div>
+      </div>
+      <div class="flex gap-3 items-start">
+       <div class="text-2xl">
+        🧭
+       </div>
+       <div>
+        <p class="font-semibold text-amber-300">Masukkan Perintah:</p>
+        <p class="text-slate-400 text-xs">Tekan tombol arah (⬆️⬇️⬅️➡️) untuk membuat rencana pergerakan karakter.</p>
+       </div>
+      </div>
+      <div class="flex gap-3 items-start">
+       <div class="text-2xl">
+        🏃
+       </div>
+       <div>
+        <p class="font-semibold text-amber-300">Kejar &amp; Tangkap:</p>
+        <p class="text-slate-400 text-xs">Tekan tombol tengah untuk menjalankan perintah gerakan.</p>
+       </div>
+      </div>
+      <div class="flex gap-3 items-start">
+       <div class="text-2xl">
+        👤
+       </div>
+       <div>
+        <p class="font-semibold text-amber-300">Lihat Jawaban:</p>
+        <p class="text-slate-400 text-xs">Arahkan kursor ke arah karakter untuk melihat pilihan jawaban yang benar.</p>
+       </div>
+      </div>
+      <div class="flex gap-3 items-start">
+       <div class="text-2xl">
+        ⭐
+       </div>
+       <div>
+        <p class="font-semibold text-amber-300">Kumpulkan Poin:</p>
+        <p class="text-slate-400 text-xs">Tangkap karakter dengan jawaban benar untuk mendapat poin.</p>
+       </div>
+      </div>
+     </div><button onclick="closeHowToPlayPopup()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-3 rounded-lg transition-colors"> Mengerti </button>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="game-screen" class="hidden w-full max-w-5xl"><!-- Header -->
+    <div class="flex justify-between items-center mb-2 px-2">
+     <div class="bg-slate-800 rounded-lg px-3 py-1.5 border border-slate-700"><span class="text-slate-400 text-xs">Giliran Bermain:</span> <span id="current-player" class="text-amber-400 font-bold ml-1.5 text-sm"></span>
+     </div>
+     <div class="bg-slate-800 rounded-lg px-3 py-1.5 border border-slate-700"><span class="text-slate-400 text-xs">Soal:</span> <span id="question-number" class="text-amber-400 font-bold ml-1.5 text-sm">1/10</span>
+     </div>
+     <div class="bg-slate-800 rounded-lg px-3 py-1.5 border border-slate-700"><span class="text-slate-400 text-xs">Waktu:</span> <span id="timer" class="text-emerald-400 font-bold ml-1.5 text-sm">0s</span>
+     </div>
+     <div class="bg-slate-800 rounded-lg px-3 py-1.5 border border-slate-700"><span class="text-slate-400 text-xs">Total Poin:</span> <span id="score" class="text-emerald-400 font-bold ml-1.5 text-sm">0</span>
+     </div>
+    </div><!-- Question Box -->
+    <div class="bg-gradient-to-r from-indigo-900 to-purple-900 rounded-xl p-3 mb-2 border border-indigo-500/30 shadow-lg shadow-indigo-500/20">
+     <p id="question-text" class="text-white text-center text-sm md:text-base font-medium"></p>
+    </div>
+    <div class="grid md:grid-cols-3 gap-2 mb-2"><!-- Maze Container -->
+     <div class="md:col-span-2 relative bg-slate-800 rounded-xl p-4 border border-slate-700 overflow-hidden">
+    <div id="maze" class="grid gap-0.5 mx-auto w-full" style="max-width: 500px;"></div>
+     </div><!-- Controls Panel -->
+     <div class="md:col-span-1 space-y-2"><!-- Command Queue -->
+      <div class="h-[250px] bg-slate-800/50 rounded-xl p-3 border border-slate-700">
+       <div class="flex items-center justify-between mb-2"><span class="text-slate-300 text-s font-bold">Kumpulan Perintah:</span> <button onclick="clearCommands()" class="text-red-400 hover:text-red-300 text-xs px-2 py-1 bg-red-900/30 rounded border border-red-500/30 transition-colors"> 🗑️ </button>
+       </div>
+       <div id="command-queue" class="flex flex-wrap gap-1.5 min-h-10 bg-slate-900/50 rounded-lg p-2 border border-slate-600/30">
+        <div class="h-[170px] text-slate-500 text-xs w-full italic text-center py-3">
+         --- belum ada perintah ---
+        </div>
+       </div>
+      </div>
+	  <!-- Arrow Controls with Center Button -->
+      <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700 flex flex-col items-center gap-2"><button onclick="addCommand('up')" class="arrow-btn bg-slate-700 hover:bg-slate-600 text-white w-20 h-12 rounded-lg text-xl shadow-lg border border-slate-600"> ⬆️ </button>
+       <div class="flex gap-2 items-center"><button onclick="addCommand('left')" class="arrow-btn bg-slate-700 hover:bg-slate-600 text-white w-20 h-12 rounded-lg text-xl shadow-lg border border-slate-600"> ⬅️ </button> <!-- Center Execute Button --> <button id="execute-btn" onclick="executeCommands()" class="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-bold text-xs px-4 py-3 rounded-lg shadow-lg shadow-emerald-500/30 transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 w-20 h-12 flex items-center justify-center"> Tangkap </button> <button onclick="addCommand('right')" class="arrow-btn bg-slate-700 hover:bg-slate-600 text-white w-20 h-12 rounded-lg text-xl shadow-lg border border-slate-600"> ➡️ </button>
+       </div><button onclick="addCommand('down')" class="arrow-btn bg-slate-700 hover:bg-slate-600 text-white w-20 h-12 rounded-lg text-xl shadow-lg border border-slate-600"> ⬇️ </button>
+      </div>
+     <div class="h-[82px] bg-slate-800/50 rounded-xl p-3 border border-slate-700">
+       <div class="flex items-center justify-between mb-2"><span class="text-slate-300 text-xs font-normal italic">Instruksi:<br>- Klik tombol arah, bisa beberapa sekaligus.<br>
+	   - Lalu, tekan tombol "tangkap" untuk mulai bergerak.</span>
+      </div>
+	 </div>
+    </div>
+   </div>
+   <!-- Result Screen -->
+   <div id="result-screen" class="hidden text-center max-w-2xl mx-auto">
+    <div class="text-6xl mb-6">
+     🏆
+    </div>
+    <h2 class="text-3xl md:text-4xl font-bold text-amber-400 mb-4">Permainan Selesai!</h2><!-- Single Player Results -->
+    <div id="single-result" class="hidden">
+     <div class="bg-slate-800 rounded-2xl p-6 mb-6 border border-slate-700">
+      <p class="text-slate-300 mb-2">Total Poin:</p>
+      <p id="final-score" class="text-5xl font-bold text-emerald-400 mb-2">0</p>
+      <p class="text-slate-400 text-sm">Waktu: <span id="final-time" class="text-amber-400 font-bold">0s</span></p>
+      <p id="result-message" class="text-slate-400 mt-3"></p>
+     </div>
+    </div><!-- Versus Results -->
+    <div id="versus-result" class="hidden space-y-4 mb-6">
+     <div class="bg-slate-800 rounded-2xl p-5 border border-slate-700">
+      <div class="text-slate-400 text-2xl mb-3">
+       🥇 Pemenang:
+      </div>
+      <div class="text-3xl font-bold text-amber-400" id="winner-name"></div>
+     </div>
+     <div class="grid grid-cols-2 gap-4">
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+       <div class="text-slate-400 text-sm mb-2" id="p1-name-result">
+        Pemain 1
+       </div>
+       <div class="text-emerald-400 font-bold text-2xl" id="p1-score-result">
+        0
+       </div>
+       <div class="text-slate-500 text-xs mt-1">
+        Benar: <span id="p1-correct-result" class="text-amber-400">0</span>
+       </div>
+       <div class="text-slate-500 text-xs">
+        Waktu: <span id="p1-time-result" class="text-amber-400">0s</span>
+       </div>
+      </div>
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+       <div class="text-slate-400 text-sm mb-2" id="p2-name-result">
+        Pemain 2
+       </div>
+       <div class="text-emerald-400 font-bold text-2xl" id="p2-score-result">
+        0
+       </div>
+       <div class="text-slate-500 text-xs mt-1">
+        Benar: <span id="p2-correct-result" class="text-amber-400">0</span>
+       </div>
+       <div class="text-slate-500 text-xs">
+        Waktu: <span id="p2-time-result" class="text-amber-400">0s</span>
+       </div>
+      </div>
+     </div>
+    </div><button onclick="restartGame()" class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-900 font-bold text-lg px-8 py-3 rounded-full shadow-lg shadow-amber-500/30 transition-all hover:scale-105"> 🔄 Main Lagi </button>
+   </div><!-- Feedback Modal -->
+   <div id="feedback-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div id="feedback-content" class="bg-slate-800 rounded-2xl p-8 text-center max-w-sm w-full border border-slate-700 transform scale-95 opacity-0 transition-all duration-300">
+     <div id="feedback-icon" class="text-6xl mb-4"></div>
+     <h3 id="feedback-title" class="text-2xl font-bold mb-2"></h3>
+     <p id="feedback-text" class="text-slate-300 mb-4"></p><button onclick="closeFeedback()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-6 py-2 rounded-full transition-colors"> Lanjut → </button>
+    </div>
+   </div><!-- Character Tooltip -->
+   <div id="char-tooltip" class="hidden fixed bg-slate-900 text-white px-4 py-2 rounded-lg border-2 shadow-xl z-50 pointer-events-none" style="transform: translate(-50%, -100%);">
+    <div class="text-xs text-center text-slate-400 mb-1">
+     Jawaban:
+    </div>
+    <div id="tooltip-text" class="font-bold text-center text-sm"></div>
+   </div><!-- Notification Toast -->
+   <div id="toast" class="hidden fixed top-4 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-lg shadow-xl border border-slate-600 z-50 transition-opacity"><span id="toast-message"></span>
+   </div>
+  </div>
+  <script>
+    // Quiz questions
+    let questions = [
+      {
+        question: "Planet apa yang dijuluki 'Planet Merah'?",
+        options: ["Venus", "Mars", "Jupiter", "Saturnus"],
+        correct: 1
+      },
+      {
+        question: "Berapa hasil dari 7 × 8?",
+        options: ["54", "56", "58", "64"],
+        correct: 1
+      },
+      {
+        question: "Ibu kota Indonesia adalah?",
+        options: ["Surabaya", "Bandung", "Jakarta", "Medan"],
+        correct: 2
+      },
+      {
+        question: "Hewan apa yang dikenal sebagai raja hutan?",
+        options: ["Harimau", "Gajah", "Singa", "Beruang"],
+        correct: 2
+      },
+      {
+        question: "Air mendidih pada suhu berapa derajat Celsius?",
+        options: ["90°C", "100°C", "110°C", "80°C"],
+        correct: 1
+      },
+      {
+        question: "Siapa penemu bola lampu?",
+        options: ["Albert Einstein", "Thomas Edison", "Isaac Newton", "Nikola Tesla"],
+        correct: 1
+      },
+      {
+        question: "Benua terbesar di dunia adalah?",
+        options: ["Afrika", "Amerika", "Asia", "Eropa"],
+        correct: 2
+      },
+      {
+        question: "Berapa jumlah provinsi di Indonesia saat ini?",
+        options: ["34", "37", "38", "36"],
+        correct: 2
+      },
+      {
+        question: "Apa nama gunung tertinggi di dunia?",
+        options: ["Jayapura", "Kilimanjaro", "Everest", "Fuji"],
+        correct: 2
+      },
+      {
+        question: "Organ tubuh manusia yang memompa darah adalah?",
+        options: ["Paru-paru", "Hati", "Ginjal", "Jantung"],
+        correct: 3
+      }
+    ];
+
+    // Game state
+    let gameMode = 'single';
+    let player1Name = '';
+    let player2Name = '';
+    let currentPlayer = 1;
+    let player1Score = 0;
+    let player2Score = 0;
+    let player1Correct = 0;
+    let player2Correct = 0;
+    let player1Time = 0;
+    let player2Time = 0;
+    let currentQuestion = 0;
+    let score = 0;
+    let playerPos = { x: 0, y: 0 };
+    let mazeSize = 9;
+    let maze = [];
+    let characters = [];
+    let gameActive = false;
+    let commandQueue = [];
+    let isExecuting = false;
+    let timerInterval = null;
+    let startTime = 0;
+    let currentTime = 0;
+
+    const characterEmojis = ['👨', '👩', '👴', '👵'];
+    const characterColors = ['#ef4444', '#6f2dab', '#22c55e', '#f59e0b'];
+    const arrowIcons = { up: '⬆️', down: '⬇️', left: '⬅️', right: '➡️' };
+
+    // Config
+    const defaultConfig = {
+      game_title: "Hide and Seek",
+      primary_color: "#f59e0b",
+      secondary_color: "#1e293b",
+      text_color: "#f8fafc",
+      accent_color: "#6366f1",
+      surface_color: "#334155"
+    };
+
+    let config = { ...defaultConfig };
+
+    // Initialize SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (newConfig) => {
+          config = { ...defaultConfig, ...newConfig };
+          applyConfig();
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [
+            {
+              get: () => cfg.primary_color || defaultConfig.primary_color,
+              set: (v) => { cfg.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+            },
+            {
+              get: () => cfg.secondary_color || defaultConfig.secondary_color,
+              set: (v) => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+            },
+            {
+              get: () => cfg.text_color || defaultConfig.text_color,
+              set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => cfg.accent_color || defaultConfig.accent_color,
+              set: (v) => { cfg.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+            },
+            {
+              get: () => cfg.surface_color || defaultConfig.surface_color,
+              set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["game_title", cfg.game_title || defaultConfig.game_title]
+        ])
+      });
+    }
+
+    function applyConfig() {
+      document.getElementById('title-display').textContent = config.game_title || defaultConfig.game_title;
+    }
+
+    // Popup functions
+    function openModePopup() {
+      const popup = document.getElementById('mode-popup');
+      const content = document.getElementById('mode-popup-content');
+      popup.classList.remove('hidden');
+      setTimeout(() => {
+        content.classList.remove('scale-95', 'opacity-0');
+        content.classList.add('scale-100', 'opacity-100');
+      }, 50);
+    }
+
+    function closeModePopup() {
+      const popup = document.getElementById('mode-popup');
+      const content = document.getElementById('mode-popup-content');
+      content.classList.add('scale-95', 'opacity-0');
+      content.classList.remove('scale-100', 'opacity-100');
+      setTimeout(() => popup.classList.add('hidden'), 200);
+    }
+
+    function openImportPopup() {
+      const popup = document.getElementById('import-popup');
+      const content = document.getElementById('import-popup-content');
+      popup.classList.remove('hidden');
+      setTimeout(() => {
+        content.classList.remove('scale-95', 'opacity-0');
+        content.classList.add('scale-100', 'opacity-100');
+      }, 50);
+    }
+
+    function closeImportPopup() {
+      const popup = document.getElementById('import-popup');
+      const content = document.getElementById('import-popup-content');
+      content.classList.add('scale-95', 'opacity-0');
+      content.classList.remove('scale-100', 'opacity-100');
+      setTimeout(() => popup.classList.add('hidden'), 200);
+    }
+
+    function openHowToPlayPopup() {
+      const popup = document.getElementById('howto-popup');
+      const content = document.getElementById('howto-popup-content');
+      popup.classList.remove('hidden');
+      setTimeout(() => {
+        content.classList.remove('scale-95', 'opacity-0');
+        content.classList.add('scale-100', 'opacity-100');
+      }, 50);
+    }
+
+    function closeHowToPlayPopup() {
+      const popup = document.getElementById('howto-popup');
+      const content = document.getElementById('howto-popup-content');
+      content.classList.add('scale-95', 'opacity-0');
+      content.classList.remove('scale-100', 'opacity-100');
+      setTimeout(() => popup.classList.add('hidden'), 200);
+    }
+
+    // Mode selection
+    function selectMode(mode) {
+      gameMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.remove('border-amber-500', 'bg-amber-900/30');
+        btn.classList.add('border-slate-600');
+      });
+      
+      if (mode === 'single') {
+        document.getElementById('mode-single').classList.add('border-amber-500', 'bg-amber-900/30');
+        document.getElementById('player2-section').classList.add('hidden');
+      } else {
+        document.getElementById('mode-versus').classList.add('border-amber-500', 'bg-amber-900/30');
+        document.getElementById('player2-section').classList.remove('hidden');
+      }
+    }
+
+    // Toast notification
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = message;
+      toast.classList.remove('hidden');
+      toast.style.opacity = '1';
+      
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 2500);
+    }
+
+    // Import questions
+    function importQuestions() {
+      const textarea = document.getElementById('import-questions');
+      const text = textarea.value.trim();
+      
+      if (!text) return;
+      
+      const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+      const imported = [];
+      
+      // Process 5 lines at a time (1 question + 4 answers)
+      for (let i = 0; i < lines.length; i += 5) {
+        if (i + 4 >= lines.length) break;
+        
+        const question = lines[i];
+        const options = [];
+        let correct = -1;
+        
+        for (let j = 1; j <= 4; j++) {
+          const answer = lines[i + j];
+          if (answer.startsWith('*')) {
+            correct = j - 1;
+            options.push(answer.substring(1).trim());
+          } else {
+            options.push(answer);
+          }
+        }
+        
+        if (correct !== -1 && options.length === 4) {
+          imported.push({ question, options, correct });
+        }
+      }
+      
+      if (imported.length > 0) {
+        questions = imported;
+        showToast(`✅ Sebanyak ${imported.length} soal berhasil diimpor!`);
+        textarea.value = '';
+        closeImportPopup();
+      } else {
+        showToast('❌ Format soal tidak valid, periksa kembali!');
+      }
+    }
+
+    // Generate maze with characters behind walls
+    function generateMaze() {
+      maze = [];
+      for (let y = 0; y < mazeSize; y++) {
+        maze[y] = [];
+        for (let x = 0; x < mazeSize; x++) {
+          maze[y][x] = Math.random() < 0.25 ? 1 : 0;
+        }
+      }
+      
+     // Daftar 4 sudut: [kiri-atas, kanan-atas, kiri-bawah, kanan-bawah]
+	const corners = [
+    { x: 0, y: 0 },
+    { x: mazeSize - 1, y: 0 },
+    { x: 0, y: mazeSize - 1 },
+    { x: mazeSize - 1, y: mazeSize - 1 }
+	];
+
+	// Pilih salah satu sudut secara acak
+	playerPos = corners[Math.floor(Math.random() * corners.length)];
+
+	// Pastikan sel di posisi pemain tidak ada tembok
+	maze[playerPos.y][playerPos.x] = 0;
+      
+      characters = [];
+      const positions = [];
+      const minDistance = 4;
+      
+      // Find wall positions first
+      const wallPositions = [];
+      for (let y = 1; y < mazeSize - 1; y++) {
+        for (let x = 1; x < mazeSize - 1; x++) {
+          if (maze[y][x] === 1) {
+            const distance = Math.abs(x - playerPos.x) + Math.abs(y - playerPos.y);
+            if (distance >= minDistance) {
+              wallPositions.push({ x, y });
+            }
+          }
+        }
+      }
+      
+      // Ensure we have enough walls
+      while (wallPositions.length < 4) {
+        const x = Math.floor(Math.random() * (mazeSize - 2)) + 1;
+        const y = Math.floor(Math.random() * (mazeSize - 2)) + 1;
+        const distance = Math.abs(x - playerPos.x) + Math.abs(y - playerPos.y);
+        
+        if (maze[y][x] === 0 && distance >= minDistance && 
+            !wallPositions.some(p => p.x === x && p.y === y)) {
+          maze[y][x] = 1;
+          wallPositions.push({ x, y });
+        }
+      }
+      
+      // Place characters behind walls
+      const shuffled = wallPositions.sort(() => Math.random() - 0.5);
+      for (let i = 0; i < 4 && i < shuffled.length; i++) {
+        positions.push(shuffled[i]);
+      }
+      
+      const currentQ = questions[currentQuestion];
+      positions.forEach((pos, index) => {
+        characters.push({
+          x: pos.x,
+          y: pos.y,
+          emoji: characterEmojis[index],
+          color: characterColors[index],
+          option: currentQ.options[index],
+          optionIndex: index,
+          isCorrect: index === currentQ.correct
+        });
+        // Remove wall where character is
+        maze[pos.y][pos.x] = 0;
+      });
+      
+      // Create paths to all characters
+      characters.forEach(char => {
+        createPath(playerPos.x, playerPos.y, char.x, char.y);
+      });
+    }
+
+    function createPath(x1, y1, x2, y2) {
+      let x = x1, y = y1;
+      while (x !== x2 || y !== y2) {
+        if (x < x2) x++;
+        else if (x > x2) x--;
+        else if (y < y2) y++;
+        else if (y > y2) y--;
+        maze[y][x] = 0;
+      }
+    }
+
+    // Render maze
+    function renderMaze() {
+      const mazeEl = document.getElementById('maze');
+      mazeEl.style.gridTemplateColumns = `repeat(${mazeSize}, 1fr)`;
+      mazeEl.innerHTML = '';
+      
+      for (let y = 0; y < mazeSize; y++) {
+        for (let x = 0; x < mazeSize; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'maze-cell aspect-square rounded flex flex-col items-center justify-center text-xs';
+          cell.id = `cell-${x}-${y}`;
+          
+          const isPlayer = x === playerPos.x && y === playerPos.y;
+          const character = characters.find(c => c.x === x && c.y === y);
+          
+          if (maze[y][x] === 1) {
+            cell.className += ' bg-slate-950 border border-slate-800 text-sm';
+            cell.innerHTML = '🧱';
+          } else if (isPlayer && !isExecuting) {
+            cell.className += ' bg-emerald-600 player-cell border-2 border-emerald-400 text-2xl';
+            cell.innerHTML = '🏃';
+          } else if (isPlayer && isExecuting) {
+            cell.className += ' bg-emerald-500 border-2 border-emerald-300 text-2xl';
+            cell.innerHTML = '🏃';
+          } else if (character) {
+            cell.className += ' character cursor-pointer relative';
+            cell.style.backgroundColor = character.color + '20';
+            cell.style.border = `2px solid ${character.color}`;
+            cell.innerHTML = `
+              <div class="text-lg">${character.emoji}</div>
+              <div class="text-white font-bold bg-slate-900/70 px-1 rounded" style="font-size: 0.5rem;">
+                ${String.fromCharCode(65 + character.optionIndex)}
+              </div>
+            `;
+            cell.dataset.answer = character.option;
+            cell.dataset.color = character.color;
+            cell.addEventListener('mouseenter', showTooltip);
+            cell.addEventListener('mouseleave', hideTooltip);
+          } else {
+            cell.className += ' bg-slate-700/50 border border-slate-600/30';
+          }
+          
+          mazeEl.appendChild(cell);
+        }
+      }
+    }
+
+    // Tooltip functions
+    function showTooltip(e) {
+      const tooltip = document.getElementById('char-tooltip');
+      const answer = e.currentTarget.dataset.answer;
+      const color = e.currentTarget.dataset.color;
+      
+      tooltip.style.borderColor = color;
+      document.getElementById('tooltip-text').textContent = answer;
+      
+      const rect = e.currentTarget.getBoundingClientRect();
+      tooltip.style.left = rect.left + rect.width / 2 + 'px';
+      tooltip.style.top = rect.top - 10 + 'px';
+      
+      tooltip.classList.remove('hidden');
+    }
+
+    function hideTooltip() {
+      document.getElementById('char-tooltip').classList.add('hidden');
+    }
+
+    // Timer functions
+    function startTimer() {
+      startTime = Date.now();
+      timerInterval = setInterval(() => {
+        currentTime = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('timer').textContent = currentTime + 's';
+      }, 100);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      return currentTime;
+    }
+
+    // Command functions
+    function addCommand(direction) {
+      if (!gameActive || isExecuting) return;
+      
+      commandQueue.push(direction);
+      updateCommandDisplay();
+    }
+
+    function clearCommands() {
+      if (isExecuting) return;
+      commandQueue = [];
+      updateCommandDisplay();
+    }
+
+    function updateCommandDisplay() {
+      const queueEl = document.getElementById('command-queue');
+      
+      if (commandQueue.length === 0) {
+        queueEl.innerHTML = '<div class="h-[170px] text-slate-500 text-xs italic w-full text-center py-1">--- belum ada perintah ---</div>';
+      } else {
+        queueEl.innerHTML = '';
+        commandQueue.forEach((cmd, index) => {
+          const cmdDiv = document.createElement('div');
+          cmdDiv.className = 'bg-slate-700 text-white px-2 py-1 rounded font-medium flex items-center gap-1 border border-slate-600';
+          cmdDiv.innerHTML = `
+            <span class="text-xs text-slate-400">${index + 1}</span>
+            <span class="text-sm">${arrowIcons[cmd]}</span>
+          `;
+          queueEl.appendChild(cmdDiv);
+        });
+      }
+      
+      const executeBtn = document.getElementById('execute-btn');
+      executeBtn.disabled = commandQueue.length === 0;
+    }
+
+    async function executeCommands() {
+      if (!gameActive || isExecuting || commandQueue.length === 0) return;
+      
+      isExecuting = true;
+      const executeBtn = document.getElementById('execute-btn');
+      executeBtn.disabled = true;
+      executeBtn.innerHTML = '⏳';
+      
+      for (let i = 0; i < commandQueue.length; i++) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        
+        const direction = commandQueue[i];
+        let newX = playerPos.x;
+        let newY = playerPos.y;
+        
+        switch(direction) {
+          case 'up': newY--; break;
+          case 'down': newY++; break;
+          case 'left': newX--; break;
+          case 'right': newX++; break;
+        }
+        
+        if (newX < 0 || newX >= mazeSize || newY < 0 || newY >= mazeSize) {
+          continue;
+        }
+        
+        if (maze[newY][newX] === 1) {
+          continue;
+        }
+        
+        playerPos.x = newX;
+        playerPos.y = newY;
+        renderMaze();
+        
+        const character = characters.find(c => c.x === newX && c.y === newY);
+        if (character) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          isExecuting = false;
+          checkAnswer(character);
+          commandQueue = [];
+          updateCommandDisplay();
+          executeBtn.innerHTML = 'Tangkap';
+          return;
+        }
+      }
+      
+      isExecuting = false;
+      commandQueue = [];
+      updateCommandDisplay();
+      executeBtn.innerHTML = 'Tangkap';
+      executeBtn.disabled = false;
+      renderMaze();
+      
+      showToast('❌ Kamu mau ke mana? Cepat tangkap pemegang jawabannya!');
+    }
+
+    function checkAnswer(character) {
+    gameActive = false;
+    const timeTaken = stopTimer();
+
+    // Tambahkan akumulasi waktu di sini (Berlaku untuk Single & Versus)
+    if (gameMode === 'single') {
+        player1Time += timeTaken; // Akumulasi total waktu pemain tunggal
+        if (character.isCorrect) {
+            score += 10;
+            player1Correct++;
+            document.getElementById('score').textContent = score;
+            showFeedback(true, character.option);
+        } else {
+            const correctChar = characters.find(c => c.isCorrect);
+            showFeedback(false, correctChar.option);
+        }
+    } else {
+        // Logika Versus (Pastikan tetap ada)
+        if (currentPlayer === 1) {
+            player1Time += timeTaken;
+            if (character.isCorrect) { player1Score += 10; player1Correct++; }
+        } else {
+            player2Time += timeTaken;
+            if (character.isCorrect) { player2Score += 10; player2Correct++; }
+        }
+        
+        if (character.isCorrect) {
+            score += 10;
+            document.getElementById('score').textContent = score;
+            showFeedback(true, character.option);
+        } else {
+            const correctChar = characters.find(c => c.isCorrect);
+            showFeedback(false, correctChar.option);
+        }
+    }
+}
+
+    function showFeedback(isCorrect, answer) {
+      const modal = document.getElementById('feedback-modal');
+      const content = document.getElementById('feedback-content');
+      const icon = document.getElementById('feedback-icon');
+      const title = document.getElementById('feedback-title');
+      const text = document.getElementById('feedback-text');
+      
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        content.classList.remove('scale-95', 'opacity-0');
+        content.classList.add('scale-100', 'opacity-100');
+      }, 50);
+      
+      if (isCorrect) {
+        icon.textContent = '🎉';
+        title.textContent = 'Benar!';
+        title.className = 'text-2xl font-bold mb-2 text-emerald-400';
+        text.textContent = `Jawabannya memang ${answer}.`;
+      } else {
+        icon.textContent = '😅';
+        title.textContent = 'Yaah.. Salah!';
+        title.className = 'text-2xl font-bold mb-2 text-red-400';
+        text.textContent = `Jawaban yang benar adalah ${answer}.`;
+      }
+    }
+
+    function closeFeedback() {
+      const modal = document.getElementById('feedback-modal');
+      const content = document.getElementById('feedback-content');
+      
+      content.classList.add('scale-95', 'opacity-0');
+      content.classList.remove('scale-100', 'opacity-100');
+      
+      setTimeout(() => {
+        modal.classList.add('hidden');
+        nextQuestion();
+      }, 200);
+    }
+
+    function nextQuestion() {
+      currentQuestion++;
+      
+      if (gameMode === 'versus' && currentPlayer === 1 && currentQuestion < questions.length) {
+        currentPlayer = 2;
+        score = player2Score;
+      } else if (gameMode === 'versus' && currentPlayer === 2) {
+        currentPlayer = 1;
+      }
+      
+      if (currentQuestion >= questions.length) {
+        if (gameMode === 'versus' && currentPlayer === 2) {
+          currentPlayer = 1;
+          currentQuestion = 0;
+          score = player1Score;
+        } else {
+          endGame();
+          return;
+        }
+      }
+      
+      commandQueue = [];
+      updateCommandDisplay();
+      
+      document.getElementById('question-number').textContent = `${currentQuestion + 1}/${questions.length}`;
+      document.getElementById('question-text').textContent = questions[currentQuestion].question;
+      document.getElementById('score').textContent = score;
+      
+      if (gameMode === 'versus') {
+        const playerName = currentPlayer === 1 ? player1Name : player2Name;
+        document.getElementById('current-player').textContent = playerName;
+      }
+      
+      generateMaze();
+      renderMaze();
+      gameActive = true;
+      startTimer();
+    }
+
+    function startGame() {
+      player1Name = document.getElementById('player1-name').value.trim() || 'Pemain 1';
+      
+      if (gameMode === 'versus') {
+        player2Name = document.getElementById('player2-name').value.trim() || 'Pemain 2';
+      }
+      
+      currentQuestion = 0;
+      currentPlayer = 1;
+      score = 0;
+      player1Score = 0;
+      player2Score = 0;
+      player1Correct = 0;
+      player2Correct = 0;
+      player1Time = 0;
+      player2Time = 0;
+      
+      document.getElementById('main-menu').classList.add('hidden');
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.remove('hidden');
+      
+      document.getElementById('question-number').textContent = `1/${questions.length}`;
+      document.getElementById('score').textContent = '0';
+      document.getElementById('question-text').textContent = questions[0].question;
+      document.getElementById('current-player').textContent = player1Name;
+      
+      generateMaze();
+      renderMaze();
+      gameActive = true;
+      startTimer();
+    }
+
+    function endGame() {
+      stopTimer();
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.remove('hidden');
+      
+      if (gameMode === 'single') {
+        document.getElementById('single-result').classList.remove('hidden');
+        document.getElementById('versus-result').classList.add('hidden');
+        
+        document.getElementById('final-score').textContent = score;
+        document.getElementById('final-time').textContent = player1Time + 's';
+        
+        const percentage = (score / (questions.length * 10)) * 100;
+        let message = '';
+        if (percentage === 100) {
+          message = '🌟 Sempurna, kamu emang luar biasa!';
+        } else if (percentage >= 70) {
+          message = '👏 Hebat, pengetahuanmu bagus banget!';
+        } else if (percentage >= 50) {
+          message = '👍 Lumayan sih, terus belajar ya!';
+        } else {
+          message = '💪 Enggak usah sedih, coba lagi!';
+        }
+        document.getElementById('result-message').textContent = message;
+      } else {
+        document.getElementById('single-result').classList.add('hidden');
+        document.getElementById('versus-result').classList.remove('hidden');
+        
+        let winner = '';
+        if (player1Correct > player2Correct) {
+          winner = player1Name;
+        } else if (player2Correct > player1Correct) {
+          winner = player2Name;
+        } else {
+          winner = player1Time < player2Time ? player1Name : player2Name;
+        }
+        
+        document.getElementById('winner-name').textContent = winner;
+        document.getElementById('p1-name-result').textContent = player1Name;
+        document.getElementById('p2-name-result').textContent = player2Name;
+        document.getElementById('p1-score-result').textContent = player1Score;
+        document.getElementById('p2-score-result').textContent = player2Score;
+        document.getElementById('p1-correct-result').textContent = player1Correct;
+        document.getElementById('p2-correct-result').textContent = player2Correct;
+        document.getElementById('p1-time-result').textContent = player1Time + 's';
+        document.getElementById('p2-time-result').textContent = player2Time + 's';
+      }
+    }
+
+    function restartGame() {
+      stopTimer();
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('main-menu').classList.remove('hidden');
+    }
+
+    // Initialize
+    selectMode('single');
+    applyConfig();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9bda8a9916b389b0',t:'MTc2ODM2NjUyOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
